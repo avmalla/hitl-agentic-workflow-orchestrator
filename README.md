@@ -29,3 +29,5 @@ flowchart LR
 2. **Tool Calling & Security (OAuth2 REST APIs):** Enforces least-privilege scopes so the agent can create drafts and enrich CRM records, while blocking irreversible financial or compliance mutations.
 3. **Guardrails & Schema Validation:** Validates every LLM output against a strict JSON schema (`schemas/output_schema.json`) before touching downstream APIs.
 4. **Human-in-the-Loop (HITL) Gates:** Routes low-confidence outputs or high-risk field updates to a human review queue for one-click approval.
+### n8n Implementation Canvas
+![n8n Agentic Workflow Canvas](docs/screenshot_n8n.png)
