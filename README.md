@@ -30,4 +30,5 @@ flowchart LR
 3. **Guardrails & Schema Validation:** Validates every LLM output against a strict JSON schema (`schemas/output_schema.json`) before touching downstream APIs.
 4. **Human-in-the-Loop (HITL) Gates:** Routes low-confidence outputs or high-risk field updates to a human review queue for one-click approval.
 ### n8n Implementation Canvas
-![n8n Agentic Workflow Canvas](docs/screenshot_n8n.png)
+<img width="2494" height="1356" alt="image" src="https://github.com/user-attachments/assets/508655f6-9ce9-466f-a823-0fd2bb5a7988" />
+
