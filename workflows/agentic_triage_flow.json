@@ -1,0 +1,198 @@
+{
+  "name": "HITL Agentic B2B Triage & CRM Orchestrator",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "b2b-inquiry-triage",
+        "options": {}
+      },
+      "id": "node-1",
+      "name": "Webhook Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [220, 300]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "field-1",
+              "name": "inquiry_id",
+              "value": "={{ $json.body.inquiry_id || 'INQ-001' }}",
+              "type": "string"
+            },
+            {
+              "id": "field-2",
+              "name": "raw_message",
+              "value": "={{ $json.body.message || 'Requesting pricing and compliance specs for Q3 order.' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "node-2",
+      "name": "Scope Context Payload",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [440, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://openai.com",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "openAiApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"gpt-4o-mini\",\n  \"response_format\": { \"type\": \"json_object\" },\n  \"messages\": [\n    {\n      \"role\": \"system\",\n      \"content\": \"Extract intent_category, confidence_score (0-1), requires_hitl_review (boolean), and extracted_entities (company_name, region, priority_level) as strict JSON.\"\n    },\n    {\n      \"role\": \"user\",\n      \"content\": \"{{ $json.raw_message }}\"\n    }\n  ]\n}",
+        "options": {}
+      },
+      "id": "node-3",
+      "name": "OpenAI Structured Extraction",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [680, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $input.first().json.choices?.[0]?.message?.content || '{}';\nlet parsed;\ntry {\n  parsed = JSON.parse(raw);\n} catch (e) {\n  return [{ json: { schema_valid: false, error: 'Invalid JSON output' } }];\n}\n\nconst validCategories = ['new_sourcing_request', 'pricing_inquiry', 'documentation_update', 'general_support'];\nconst hasRequired =\n  typeof parsed.confidence_score === 'number' &&\n  validCategories.includes(parsed.intent_category) &&\n  parsed.extracted_entities?.company_name;\n\nreturn [{\n  json: {\n    ...parsed,\n    schema_valid: Boolean(hasRequired),\n    auto_approve: Boolean(hasRequired && parsed.confidence_score >= 0.85 && !parsed.requires_hitl_review)\n  }\n}];"
+      },
+      "id": "node-4",
+      "name": "JSON Schema & Confidence Guardrail",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [920, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-1",
+              "leftValue": "={{ $json.auto_approve }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "node-5",
+      "name": "HITL Risk Gate",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1160, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://example-crm.com",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "oAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      },
+      "id": "node-6",
+      "name": "OAuth2 CRM Update (Auto-Approved)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1420, 200]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://slack.com",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"text\": \"HITL Review Required for Inquiry: {{ $json.inquiry_id }} (Confidence: {{ $json.confidence_score }})\"\n}",
+        "options": {}
+      },
+      "id": "node-7",
+      "name": "Route to HITL Approval Queue",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1420, 420]
+    }
+  ],
+  "connections": {
+    "Webhook Trigger": {
+      "main": [
+        [
+          {
+            "node": "Scope Context Payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Scope Context Payload": {
+      "main": [
+        [
+          {
+            "node": "OpenAI Structured Extraction",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Structured Extraction": {
+      "main": [
+        [
+          {
+            "node": "JSON Schema & Confidence Guardrail",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "JSON Schema & Confidence Guardrail": {
+      "main": [
+        [
+          {
+            "node": "HITL Risk Gate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HITL Risk Gate": {
+      "main": [
+        [
+          {
+            "node": "OAuth2 CRM Update (Auto-Approved)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Route to HITL Approval Queue",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
