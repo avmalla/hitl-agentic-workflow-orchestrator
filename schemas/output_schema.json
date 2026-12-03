@@ -1,0 +1,29 @@
+{
+  "$schema": "http://json-schema.org",
+  "title": "AgenticTriageOutput",
+  "type": "object",
+  "required": ["inquiry_id", "intent_category", "confidence_score", "requires_hitl_review", "extracted_entities"],
+  "properties": {
+    "inquiry_id": { "type": "string" },
+    "intent_category": {
+      "type": "string",
+      "enum": ["new_sourcing_request", "pricing_inquiry", "documentation_update", "general_support"]
+    },
+    "confidence_score": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "requires_hitl_review": { "type": "boolean" },
+    "extracted_entities": {
+      "type": "object",
+      "required": ["company_name", "region", "priority_level"],
+      "properties": {
+        "company_name": { "type": "string" },
+        "region": { "type": "string" },
+        "priority_level": { "type": "string", "enum": ["low", "medium", "high"] }
+      }
+    }
+  },
+  "additionalProperties": false
+}
